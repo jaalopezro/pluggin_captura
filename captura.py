@@ -395,62 +395,6 @@ class asignacion:
                        
         print ("update del fid hecho con exito")
         
-                        
-        # conn_info = {
-        #     "dbname": pg_dbname,
-        #     "user": pg_user,
-        #     "password": pg_password,
-        #     "host": pg_host,
-        #     "port": pg_port
-        # }
-        # try:
-        #     conn = psycopg2.connect(**conn_info)
-        #     cur = conn.cursor()
-        #     for i in os.listdir(geopackage_folder):
-        #         if i.endswith('.gpkg'):
-        #             gpkg_path = os.path.join(geopackage_folder, i)
-        #             recortes = QgsVectorLayer(gpkg_path+"|layername=lc_terreno")
-        #             recortes_ids = [feature['asignacion'] for feature in recortes.getFeatures()]
-        #             recortes_ids_str = ",".join(f"'{rid}'" for rid in recortes_ids)          
-        #             query = f""" select lt.numero_predial,lp.matricula_inmobiliaria fmi , di.dispname tipo_persona, dd.dispname tipo_documento,
-        #                         concat_ws(' ',li.primer_nombre, li.segundo_nombre, li.primer_apellido, li.segundo_apellido, li.razon_social) nombre,
-        #                         case when lp.omision is not null then 'si' end omision ,
-        #                         case when lp.comision is not null then 'si' end comision ,
-        #                         case when lp.verificar_fmi  is not null then 'si' end inconsistencia_fmi ,
-        #                         lp.posible_incorporacion incorporaciones ,
-        #                         case when lp.diferencia_area is not null then 'verificacion de linderos' end marca_area 
-        #                         from tunja_captura.lc_predio lp 
-        #                         left join tunja_captura.lc_terreno lt on lt.t_id =lp.lc_terreno
-        #                         left join tunja_captura.lc_interesado li on li.lc_predio =lp.t_id
-        #                         left join tunja_captura.d_interesadotipo di on di.t_id =li.tipo  
-        #                         left join tunja_captura.d_documentotipo dd  on dd.t_id =li.tipo_documento
-        #                         where lt.asignacion in ({recortes_ids_str})
-        #                         order by  lt.numero_predial, lp.matricula_inmobiliaria
-        #                         """
-        #             cur.execute(query)
-        #             resultados = cur.fetchall()
-        #             columnas = [desc[0] for desc in cur.description]
-
-        #             df = pd.DataFrame(resultados, columns=columnas)
-
-        #             nombre_salida = f"{i.replace('.gpkg', '')}.csv"
-        #             ruta_salida = os.path.join(geopackage_folder, nombre_salida)
-        #             df.to_csv(ruta_salida, index=False, encoding="utf-8-sig")
-        #             recortes=None 
-        #             gc.collect()
-
-        #             print(f" Archivo csv generado correctamente en: {ruta_salida}")
-
-        # except Exception as e:
-        #     print(f"Error: {e}")
-
-        # finally:
-        #     try:
-        #         cur.close()
-        #         conn.close()
-        #     except:
-        #         pass
-        
         for layer in QgsProject.instance().mapLayers().values():
             if layer.source().endswith('.gpkg'):
                 QgsProject.instance().removeMapLayer(layer)
@@ -515,6 +459,70 @@ class asignacion:
             shutil.copy(excel,ruta)
             shutil.copy(plantilla,ruta)
             shutil.copy(dominios,ruta)
-            shutil.copy(plantilla_validaciones,ruta)
+            shutil.copy(plantilla_validaciones,ruta)     
             
- 
+
+        conn_info = {
+            "dbname": pg_dbname,
+            "user": pg_user,
+            "password": pg_password,
+            "host": pg_host,
+            "port": pg_port
+        }
+  
+        try:
+            conn = psycopg2.connect(**conn_info)
+            cur = conn.cursor()
+            for carpeta in archivos:
+                ruta_carpeta = os.path.join(geopackage_folder, carpeta)
+                if os.path.isdir(ruta_carpeta) and carpeta != "NULL" :
+                    asignacion_numero = carpeta
+
+                    query = f""" select lt.numero_predial,lp.matricula_inmobiliaria fmi , di.dispname tipo_persona, dd.dispname tipo_documento,
+                                    concat_ws(' ',li.primer_nombre, li.segundo_nombre, li.primer_apellido, li.segundo_apellido, li.razon_social) nombre,
+                                    case when lp.omision is not null then 'omision' end omision ,
+                                    case when lp.comision is not null then 'comision' end comision ,
+                                    case when lp.verificar_fmi  is not null then 'verificar FMI' end inconsistencia_fmi ,
+                                    lp.posible_incorporacion incorporaciones ,
+                                    case when lp.requiere_planos is true then 'recolectar planos' end planos
+                                    from tunja_captura.lc_predio lp 
+                                    left join tunja_captura.lc_terreno lt on lt.t_id =lp.lc_terreno
+                                    left join tunja_captura.lc_interesado li on li.lc_predio =lp.t_id
+                                    left join tunja_captura.d_interesadotipo di on di.t_id =li.tipo  
+                                    left join tunja_captura.d_documentotipo dd  on dd.t_id =li.tipo_documento
+                                    where lt.asignacion in ('{asignacion_numero}')
+                                    order by  lt.numero_predial, lp.matricula_inmobiliaria
+                                    """
+                    cur.execute(query)
+                    resultados = cur.fetchall()
+                    columnas = [desc[0] for desc in cur.description]
+
+                    df = pd.DataFrame(resultados, columns=columnas)
+
+                    nombre_salida = "resumen_premarcas.csv"
+                    ruta_salida = os.path.join(ruta_carpeta, nombre_salida)
+                    df.to_csv(ruta_salida, index=False, encoding="utf-8-sig")
+                    print(f" Archivo CSV generado correctamente en: {ruta_salida}")
+
+        except Exception as e:
+            print(f" Error: {e}")
+
+        finally:
+            try:
+                cur.close()
+                conn.close()
+            except:
+                pass
+                    
+                
+                
+                
+                
+                
+                
+                
+                
+                
+                
+
+                
